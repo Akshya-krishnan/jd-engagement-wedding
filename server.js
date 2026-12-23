@@ -6,7 +6,8 @@
  *                            Also used by the other two invitations (see WISH_ORIGINS),
  *                            so one wall is shared by all three sites.
  *                            GET ?since=<ms> returns only wishes newer than that time.
- *   - GET/POST /api/scores   shared Team Jithin vs Team Dona rose scoreboard
+ *   - GET/POST /api/scores   shared Team Jithin vs Team Dona rose scoreboard, also used by
+ *                            the wedding invitation's game (one scoreboard for both)
  *
  * Wishes and scores are saved as JSON files in ./data (or DATA_DIR), so they
  * survive restarts. No database and no npm packages needed.
@@ -149,6 +150,8 @@ async function handleWishes(req, res) {
 }
 
 async function handleScores(req, res) {
+  allowOrigin(req, res);
+  if (req.method === 'OPTIONS') { res.writeHead(204); return res.end(); }
   if (req.method === 'GET') return sendJson(res, 200, scores);
   if (req.method === 'POST') {
     if (tooMany(clientIp(req), 30)) return sendJson(res, 429, { error: 'Too many scores, please wait a minute' });
@@ -163,7 +166,7 @@ async function handleScores(req, res) {
     await save(SCORES_FILE, scores);
     return sendJson(res, 200, scores);
   }
-  res.setHeader('Allow', 'GET, POST');
+  res.setHeader('Allow', 'GET, POST, OPTIONS');
   return sendJson(res, 405, { error: 'Method not allowed' });
 }
 
