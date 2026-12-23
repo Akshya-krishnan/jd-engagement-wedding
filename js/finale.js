@@ -6,7 +6,7 @@
  */
 
 /**
- * Shared wishes store (see api/wishes.js): every guest sees everyone's wishes.
+ * Shared wishes store (see server.js): every guest sees everyone's wishes.
  * If it can't be reached (e.g. local dev without the API), wishes stay on the device
  * and are sent the next time the page opens.
  */

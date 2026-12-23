@@ -102,7 +102,7 @@ function clientIp(req) {
 async function handleWishes(req, res) {
   if (req.method === 'GET') return sendJson(res, 200, wishes.slice(0, SHOW_WISHES));
   if (req.method === 'POST') {
-    if (tooMany(clientIp(req), 10)) return sendJson(res, 429, { error: 'Too many wishes, please wait a minute' });
+    if (tooMany(clientIp(req), 30)) return sendJson(res, 429, { error: 'Too many wishes, please wait a minute' });
     const body = await readBody(req);
     const message = String(body.message || '').trim().slice(0, 500);
     const name = String(body.name || '').trim().slice(0, 60) || 'A well-wisher';
