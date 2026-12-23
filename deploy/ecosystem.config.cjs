@@ -8,7 +8,7 @@ module.exports = {
       cwd: __dirname + '/..',
       env: {
         NODE_ENV: 'production',
-        PORT: 3000,
+        PORT: 3017,
         HOST: '127.0.0.1'
       },
       max_memory_restart: '200M'

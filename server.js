@@ -8,7 +8,7 @@
  * Wishes and scores are saved as JSON files in ./data (or DATA_DIR), so they
  * survive restarts. No database and no npm packages needed.
  *
- *   PORT=3000 node server.js
+ *   PORT=3017 node server.js
  */
 import http from 'node:http';
 import fs from 'node:fs';
@@ -19,7 +19,7 @@ import { fileURLToPath } from 'node:url';
 const ROOT = path.dirname(fileURLToPath(import.meta.url));
 const DIST = path.join(ROOT, 'dist');
 const DATA_DIR = process.env.DATA_DIR || path.join(ROOT, 'data');
-const PORT = Number(process.env.PORT) || 3000;
+const PORT = Number(process.env.PORT) || 3017;
 const HOST = process.env.HOST || '127.0.0.1';
 
 const WISHES_FILE = path.join(DATA_DIR, 'wishes.json');

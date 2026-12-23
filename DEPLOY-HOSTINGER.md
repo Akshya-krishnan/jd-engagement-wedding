@@ -1,6 +1,6 @@
 # Hosting the invitation on a Hostinger VPS
 
-Site address: **https://jithin-dona-bigday-invitation.upgrow.com**
+Site address: **https://jithin-dona-bigday-invitation.upgrowa.com**
 
 How it works:
 
@@ -10,13 +10,21 @@ How it works:
 - Wishes and scores are saved on the VPS in `data/wishes.json` and `data/scores.json`.
 - Nginx sits in front for the domain and HTTPS. PM2 keeps the server running.
 
+> **This VPS (200.234.40.193) runs Traefik in Docker on ports 80/443.** Do NOT install or start
+> Nginx/certbot (steps 2's nginx part, 4's PM2 and 5 below). Instead, after uploading the files:
+>
+>     sh /var/www/jd-invitation/deploy/docker-run.sh
+>
+> It starts the invitation as a container that Traefik serves at
+> https://jithin-dona-bigday-invitation.upgrowa.com with automatic HTTPS. Run it again after every update.
+
 Replace `YOUR_VPS_IP` below with the IP shown in Hostinger hPanel → **VPS → Overview**.
 
 ---
 
 ## 1. Create the subdomain (DNS)
 
-In hPanel → **Domains → upgrow.com → DNS / Nameservers → DNS records**, add:
+In hPanel → **Domains → upgrowa.com → DNS / Nameservers → DNS records (Hostinger manages this domain's DNS)**, add:
 
 | Type | Name                            | Points to     | TTL   |
 |------|---------------------------------|---------------|-------|
@@ -25,7 +33,7 @@ In hPanel → **Domains → upgrow.com → DNS / Nameservers → DNS records**, 
 If the domain's DNS is managed somewhere else (e.g. Cloudflare), add the same A record there.
 It can take from a few minutes up to a few hours to start working. Check with:
 
-    ping jithin-dona-bigday-invitation.upgrow.com
+    ping jithin-dona-bigday-invitation.upgrowa.com
 
 ## 2. Prepare the VPS (one time)
 
@@ -65,7 +73,7 @@ cd /var/www/jd-invitation
 pm2 start deploy/ecosystem.config.cjs
 pm2 save
 pm2 startup          # run the command it prints, so it starts again after a reboot
-curl http://127.0.0.1:3000/api/health     # should print {"ok":true}
+curl http://127.0.0.1:3017/api/health     # should print {"ok":true}
 ```
 
 ## 5. Connect the domain and turn on HTTPS
@@ -74,11 +82,11 @@ curl http://127.0.0.1:3000/api/health     # should print {"ok":true}
 cp /var/www/jd-invitation/deploy/nginx.conf /etc/nginx/sites-available/jithin-dona-bigday-invitation
 ln -s /etc/nginx/sites-available/jithin-dona-bigday-invitation /etc/nginx/sites-enabled/
 nginx -t && systemctl reload nginx
-certbot --nginx -d jithin-dona-bigday-invitation.upgrow.com
+certbot --nginx -d jithin-dona-bigday-invitation.upgrowa.com
 ```
 
 Certbot asks for an email and turns on HTTPS, renewing it automatically.
-Open **https://jithin-dona-bigday-invitation.upgrow.com** and you're live.
+Open **https://jithin-dona-bigday-invitation.upgrowa.com** and you're live.
 
 ---
 
@@ -110,4 +118,4 @@ npm run build
 npm start
 ```
 
-Then open http://127.0.0.1:3000. Wishes and scores go into a local `data/` folder (not committed to git).
+Then open http://127.0.0.1:3017. Wishes and scores go into a local `data/` folder (not committed to git).
