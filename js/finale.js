@@ -14,6 +14,8 @@ const WISHES_ENDPOINT = '/api/wishes';
 const WISHES_KEY = 'jd-wishes';
 const PENDING_KEY = 'jd-wishes-pending';
 const REFRESH_MS = 20000;
+const FULL_RELOAD_MS = 5 * 60 * 1000;   // re-read the whole wall now and then (picks up removed wishes)
+const SHOW_MAX = 10000;                 // wishes shown on the wall
 
 export class Finale {
   constructor({ scrollContainer = null } = {}) {
@@ -184,12 +186,18 @@ export class Finale {
         this.writeLocal(left, PENDING_KEY);
       }
 
-      const res = await fetch(WISHES_ENDPOINT, { method: 'GET', cache: 'no-store' });
+      // the whole wall on the first load (and every few minutes); in between only newer wishes
+      const full = !this.serverWishes || Date.now() - this.lastFull > FULL_RELOAD_MS;
+      const url = full ? WISHES_ENDPOINT : `${WISHES_ENDPOINT}?since=${this.lastAt}`;
+      const res = await fetch(url, { method: 'GET', cache: 'no-store' });
       if (!res.ok) throw new Error(res.status);
       const remote = await res.json();
       if (!Array.isArray(remote)) throw new Error('bad data');
+      if (full) { this.serverWishes = remote; this.lastFull = Date.now(); }
+      else this.serverWishes = remote.filter((w) => Number(w.at) > this.lastAt).concat(this.serverWishes);
+      this.lastAt = this.serverWishes.reduce((m, w) => Math.max(m, Number(w.at) || 0), this.lastAt || 0);
       const stillPending = this.readLocal(PENDING_KEY);
-      const next = this.clean(remote.concat(stillPending));
+      const next = this.clean(this.serverWishes.concat(stillPending));
       const changed = next.length !== this.wishes.length || (next[0] && this.wishes[0] && next[0].at !== this.wishes[0].at);
       this.wishes = next;
       this.writeLocal(this.wishes);
@@ -228,10 +236,10 @@ export class Finale {
   renderWall(fresh = null) {
     if (!this.wallList) return;
     this.wallList.innerHTML = '';
-    this.wishes.slice(0, 100).forEach((w, i) => {
+    this.wishes.slice(0, SHOW_MAX).forEach((w, i) => {
       const li = document.createElement('li');
       li.className = 'greet-card' + (fresh && w === fresh ? ' is-new' : '');
-      li.setAttribute('aria-label', `Wish ${i + 1} of ${Math.min(this.wishes.length, 100)}`);
+      li.setAttribute('aria-label', `Wish ${i + 1} of ${Math.min(this.wishes.length, SHOW_MAX)}`);
       const msg = document.createElement('p');
       msg.className = 'greet-card-msg';
       msg.textContent = w.message;

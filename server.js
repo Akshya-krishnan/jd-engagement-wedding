@@ -2,7 +2,10 @@
  * Self-hosted server for the invitation (Hostinger VPS or any Linux box with Node 18+).
  *
  *   - serves the built site from ./dist (run `npm run build` first)
- *   - GET/POST /api/wishes   shared wishes wall, every guest sees every wish
+ *   - GET/POST /api/wishes   shared wishes wall, every guest sees every wish.
+ *                            Also used by the other two invitations (see WISH_ORIGINS),
+ *                            so one wall is shared by all three sites.
+ *                            GET ?since=<ms> returns only wishes newer than that time.
  *   - GET/POST /api/scores   shared Team Jithin vs Team Dona rose scoreboard
  *
  * Wishes and scores are saved as JSON files in ./data (or DATA_DIR), so they
@@ -24,8 +27,28 @@ const HOST = process.env.HOST || '127.0.0.1';
 
 const WISHES_FILE = path.join(DATA_DIR, 'wishes.json');
 const SCORES_FILE = path.join(DATA_DIR, 'scores.json');
-const KEEP_WISHES = 1000;   // newest wishes kept on disk
-const SHOW_WISHES = 300;    // newest wishes sent to the page
+const KEEP_WISHES = 10000;  // newest wishes kept on disk
+const SHOW_WISHES = 10000;  // newest wishes sent to the page
+
+// The invitations that share this wishes wall (they call /api/wishes from their own pages)
+const WISH_ORIGINS = new Set([
+  'https://jithin-dona-bigday-invitation.upgrowa.com',
+  'https://jithin-dona-wedding.upgrowa.com',
+  'https://dona-jithin-engagement.upgrowa.com',
+  ...String(process.env.EXTRA_ORIGINS || '').split(',').map((o) => o.trim()).filter(Boolean)
+]);
+
+function allowOrigin(req, res) {
+  const origin = req.headers.origin;
+  const local = /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin || '');
+  if (origin && (WISH_ORIGINS.has(origin) || local)) {
+    res.setHeader('Access-Control-Allow-Origin', origin);
+    res.setHeader('Vary', 'Origin');
+    res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
+    res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
+    res.setHeader('Access-Control-Max-Age', '86400');
+  }
+}
 const MAX_SCORE = 500;      // one round can't realistically go beyond this
 const MAX_BODY = 8 * 1024;  // bytes
 
@@ -100,20 +123,28 @@ function clientIp(req) {
 /* -------------------------------------------------------------------- API */
 
 async function handleWishes(req, res) {
-  if (req.method === 'GET') return sendJson(res, 200, wishes.slice(0, SHOW_WISHES));
+  allowOrigin(req, res);
+  if (req.method === 'OPTIONS') { res.writeHead(204); return res.end(); }
+  if (req.method === 'GET') {
+    const since = Number(new URL(req.url, 'http://x').searchParams.get('since'));
+    if (since > 0) return sendJson(res, 200, wishes.filter((w) => w.at > since));
+    return sendJson(res, 200, wishes.slice(0, SHOW_WISHES));
+  }
   if (req.method === 'POST') {
     if (tooMany(clientIp(req), 30)) return sendJson(res, 429, { error: 'Too many wishes, please wait a minute' });
     const body = await readBody(req);
     const message = String(body.message || '').trim().slice(0, 500);
     const name = String(body.name || '').trim().slice(0, 60) || 'A well-wisher';
     if (!message) return sendJson(res, 400, { error: 'Message is required' });
-    const wish = { name, message, at: Date.now() };
+    // never two wishes with the same time, so "since" polling can't skip one
+    const at = Math.max(Date.now(), (wishes[0] && wishes[0].at + 1) || 0);
+    const wish = { name, message, at };
     wishes.unshift(wish);
     if (wishes.length > KEEP_WISHES) wishes.length = KEEP_WISHES;
     await save(WISHES_FILE, wishes);
     return sendJson(res, 201, wish);
   }
-  res.setHeader('Allow', 'GET, POST');
+  res.setHeader('Allow', 'GET, POST, OPTIONS');
   return sendJson(res, 405, { error: 'Method not allowed' });
 }
 
